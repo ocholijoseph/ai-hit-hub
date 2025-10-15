@@ -1,0 +1,5 @@
+title,artist,album,genre,release_year,duration,audio_file
+"Classic Morning","Symphony Orchestra","Timeless Pieces","Classical",2022,420,"https://example.com/audio/classical-morning.mp3"
+"Urban Rhythm","Street Poets","City Lights","Hip Hop",2024,267,"https://example.com/audio/urban-rhythm.mp3"
+"Jazz Night","Blue Notes Quintet","Late Sessions","Jazz",2023,345,"https://example.com/audio/jazz-night.mp3"
+"Rock Anthem","Thunder Strike","Power Chords","Rock",2024,278,"https://example.com/audio/rock-anthem.mp3"

@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Logs
+*.log
+
+# Environment files
+.env*
+
+# Cache
+.cache/
+.parcel-cache/
+.nyc_output/
+
+# Generated files
+*.min.js
+*.bundle.js
+*.tgz
+
+# Public assets
+public/
+
+# Documentation
+docs/
+*.md
+
+# Config files
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Testing
+coverage/
+
+# Audio files
+*.mp3
+*.wav
+*.flac
+*.aac

@@ -1,0 +1,260 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  name          String
+  password      String?  // null for OAuth users
+  role          Role     @default(USER)
+  avatar        String?
+  emailVerified Boolean  @default(false)
+  oauthProvider OAuthProvider?
+  oauthId       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  purchases     Purchase[]
+  reservations  SongReservation[]
+  bids          Bid[]
+  uploadedSongs Song[]      @relation("UploadedSongs")
+  analytics     AdminAnalytics[]
+  likes         Like[]
+  reviews       Review[]
+
+  @@map("users")
+}
+
+model Song {
+  id                String   @id @default(uuid())
+  title             String
+  artist            String
+  genre             String
+  description       String?
+  price             Decimal  @db.Decimal(10, 2)
+  isHitlist         Boolean  @default(false)
+  isAvailable       Boolean  @default(true)
+  purchasedBy       String?  // null if available
+  purchasedAt       DateTime?
+  duration          Int      // in seconds
+  bitrate           Int      // in bps
+  coverImageUrl     String?
+  tags              String[] @default([])
+  uploadedBy        String   // Admin user ID
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // File storage
+  previewUrl        String   // S3 key for 30-second preview
+  fullUrl           String   // S3 key for full audio file
+  stemsUrl          String?  // S3 key for stems archive
+  lyricsUrl         String?  // S3 key for lyrics file
+  availableFormats  AudioFormat[] @default([MP3])
+
+  // New fields
+  thumbnailUrl      String   // URL for thumbnail image
+  likes             Int      @default(0)
+  reviews           Int      @default(0)
+  sold              Boolean  @default(false)
+
+  // Relations
+  purchases         Purchase[]
+  reservations      SongReservation[]
+  bids              Bid[]
+  audioFiles        AudioFile[]
+  likes             Like[]
+  reviews           Review[]
+  uploadUser        User     @relation("UploadedSongs", fields: [uploadedBy], references: [id])
+
+  @@map("songs")
+}
+
+model Purchase {
+  id                      String   @id @default(uuid())
+  userId                  String
+  songId                  String
+  stripePaymentIntentId   String
+  stripeCheckoutSessionId String
+  amount                  Decimal  @db.Decimal(10, 2)
+  currency                String   @default("USD")
+  status                  PurchaseStatus @default(PENDING)
+  downloadAccessExpires   DateTime
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id])
+  song    Song    @relation(fields: [songId], references: [id])
+
+  @@map("purchases")
+}
+
+model SongReservation {
+  id        String   @id @default(uuid())
+  songId    String
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  song Song @relation(fields: [songId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([songId, userId])
+  @@map("song_reservations")
+}
+
+model Bid {
+  id        String   @id @default(uuid())
+  songId    String
+  userId    String
+  amount    Decimal  @db.Decimal(10, 2)
+  status    BidStatus @default(ACTIVE)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  song Song @relation(fields: [songId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("bids")
+}
+
+model AudioFile {
+  id          String     @id @default(uuid())
+  songId      String
+  format      AudioFormat
+  type        AudioType
+  s3Key       String
+  fileSize    BigInt
+  duration    Int        // in seconds
+  bitrate     Int        // in bps
+  sampleRate  Int        // in Hz
+  channels    Int
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  song Song @relation(fields: [songId], references: [id])
+
+  @@map("audio_files")
+}
+
+model DownloadLog {
+  id         String   @id @default(uuid())
+  userId     String
+  songId     String
+  fileType   DownloadFileType
+  ipAddress  String
+  userAgent  String
+  success    Boolean
+  createdAt  DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  song Song @relation(fields: [songId], references: [id])
+
+  @@map("download_logs")
+}
+
+model AdminAnalytics {
+  id              String   @id @default(uuid())
+  adminId         String
+  totalRevenue    Decimal  @db.Decimal(12, 2) @default(0)
+  totalSongs      Int      @default(0)
+  totalUsers      Int      @default(0)
+  activeUsers     Int      @default(0)
+  reportDate      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  // Relations
+  admin User @relation(fields: [adminId], references: [id])
+
+  @@map("admin_analytics")
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  userId    String
+  songId    String
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, songId]) // Prevent duplicate likes
+  @@map("likes")
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  userId      String
+  songId      String
+  rating      Int      // 1-5 star rating
+  title       String?
+  content     String?
+  isVerified  Boolean  @default(false) // Verified purchase review
+  helpful     Int      @default(0) // Helpful votes
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, songId]) // One review per user per song
+  @@map("reviews")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum OAuthProvider {
+  GOOGLE
+}
+
+enum PurchaseStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum BidStatus {
+  ACTIVE
+  ACCEPTED
+  EXPIRED
+  OUTBID
+}
+
+enum AudioFormat {
+  MP3
+  WAV
+  FLAC
+  AAC
+}
+
+enum AudioType {
+  PREVIEW
+  FULL
+  STEM
+}
+
+enum DownloadFileType {
+  FULL_AUDIO
+  STEMS
+  LYRICS
+}

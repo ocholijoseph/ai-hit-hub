@@ -1,0 +1,1027 @@
+openapi: 3.0.3
+info:
+  title: AI HitHub API
+  description: API for AI Song Marketplace - exclusive AI-generated music marketplace
+  version: 1.0.0
+  contact:
+    name: AI HitHub Team
+    email: support@aihithub.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.aihithub.com/v1
+    description: Production server
+  - url: https://staging-api.aihithub.com/v1
+    description: Staging server
+  - url: http://localhost:3001/v1
+    description: Development server
+
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+
+paths:
+  # Authentication endpoints
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register new user
+      description: Create a new user account with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/google:
+    post:
+      tags:
+        - Authentication
+      summary: Google OAuth login
+      description: Authenticate user using Google OAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleAuthRequest'
+      responses:
+        '200':
+          description: OAuth successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Song catalog endpoints
+  /songs:
+    get:
+      tags:
+        - Songs
+      summary: Get available songs
+      description: Retrieve paginated list of available songs for public browsing
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Genre'
+        - $ref: '#/components/parameters/MinPrice'
+        - $ref: '#/components/parameters/MaxPrice'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/SortOrder'
+      responses:
+        '200':
+          description: Songs retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SongsResponse'
+
+    post:
+      tags:
+        - Songs
+      summary: Upload new song (Admin only)
+      description: Upload a new AI-generated song to the marketplace
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadSongRequest'
+      responses:
+        '201':
+          description: Song uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SongResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /songs/{songId}:
+    get:
+      tags:
+        - Songs
+      summary: Get song details
+      description: Retrieve detailed information about a specific song
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      responses:
+        '200':
+          description: Song details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SongResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags:
+        - Songs
+      summary: Update song (Admin only)
+      description: Update song metadata or availability
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSongRequest'
+      responses:
+        '200':
+          description: Song updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SongResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Songs
+      summary: Delete song (Admin only)
+      description: Remove a song from the marketplace
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      responses:
+        '204':
+          description: Song deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Audio streaming endpoints
+  /songs/{songId}/preview:
+    get:
+      tags:
+        - Audio
+      summary: Stream song preview
+      description: Stream 30-second preview of a song (public access)
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      responses:
+        '200':
+          description: Audio stream
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Purchase endpoints
+  /checkout:
+    post:
+      tags:
+        - Purchases
+      summary: Create checkout session
+      description: Create Stripe checkout session for song purchase
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '200':
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Song not available or reserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /purchases:
+    get:
+      tags:
+        - Purchases
+      summary: Get user purchases
+      description: Retrieve list of songs purchased by authenticated user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Purchases retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /purchases/{songId}/download:
+    get:
+      tags:
+        - Purchases
+      summary: Get download links
+      description: Get secure download links for purchased content
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+        - name: fileType
+          in: query
+          schema:
+            type: string
+            enum: [full, stems, lyrics]
+      responses:
+        '200':
+          description: Download links generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Bidding endpoints (Hitlist auctions)
+  /songs/{songId}/bids:
+    post:
+      tags:
+        - Bidding
+      summary: Place bid
+      description: Place a bid on a Hitlist auction song
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BidRequest'
+      responses:
+        '201':
+          description: Bid placed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Bid too low or song not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Bidding
+      summary: Get song bids
+      description: Retrieve all bids for a specific song (public)
+      parameters:
+        - $ref: '#/components/parameters/SongId'
+      responses:
+        '200':
+          description: Bids retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidsResponse'
+
+  # User management endpoints
+  /users/profile:
+    get:
+      tags:
+        - Users
+      summary: Get user profile
+      description: Retrieve current user's profile information
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    patch:
+      tags:
+        - Users
+      summary: Update user profile
+      description: Update current user's profile information
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Admin endpoints
+  /admin/analytics:
+    get:
+      tags:
+        - Admin
+      summary: Get analytics dashboard
+      description: Retrieve admin analytics data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users:
+    get:
+      tags:
+        - Admin
+      summary: Get users (Admin only)
+      description: Retrieve paginated list of users
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search users by name or email
+      responses:
+        '200':
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # Webhook endpoints
+  /webhooks/stripe:
+    post:
+      tags:
+        - Webhooks
+      summary: Stripe webhook handler
+      description: Handle Stripe webhook events for payment processing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    SongId:
+      name: songId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Song unique identifier
+
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: Page number for pagination
+
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Number of items per page
+
+    Genre:
+      name: genre
+      in: query
+      schema:
+        type: string
+      description: Filter by music genre
+
+    MinPrice:
+      name: minPrice
+      in: query
+      schema:
+        type: number
+        minimum: 0
+      description: Minimum price filter
+
+    MaxPrice:
+      name: maxPrice
+      in: query
+      schema:
+        type: number
+        minimum: 0
+      description: Maximum price filter
+
+    Search:
+      name: search
+      in: query
+      schema:
+        type: string
+      description: Search query for title, artist, or tags
+
+    SortBy:
+      name: sortBy
+      in: query
+      schema:
+        type: string
+        enum: [title, artist, genre, price, createdAt, popularity]
+        default: createdAt
+      description: Sort field
+
+    SortOrder:
+      name: sortOrder
+      in: query
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: desc
+      description: Sort order
+
+  schemas:
+    # Request schemas
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - name
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: John Doe
+        password:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          example: SecurePass123!
+
+    GoogleAuthRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: Google OAuth ID token
+
+    UploadSongRequest:
+      type: object
+      required:
+        - title
+        - artist
+        - genre
+        - price
+        - duration
+        - bitrate
+        - previewUrl
+        - fullUrl
+        - availableFormats
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Midnight Dreams
+        artist:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: AI Composer
+        genre:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Electronic
+        description:
+          type: string
+          maxLength: 1000
+          example: A dreamy electronic composition
+        price:
+          type: number
+          minimum: 0.99
+          maximum: 999.99
+          example: 19.99
+        isHitlist:
+          type: boolean
+          default: false
+        duration:
+          type: integer
+          minimum: 1
+          example: 180
+        bitrate:
+          type: integer
+          minimum: 128000
+          example: 320000
+        coverImageUrl:
+          type: string
+          format: uri
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 10
+          example: ["electronic", "dreamy", "atmospheric"]
+        previewUrl:
+          type: string
+          example: s3://ai-hithub/previews/song-123-preview.mp3
+        fullUrl:
+          type: string
+          example: s3://ai-hithub/full/song-123-full.mp3
+        stemsUrl:
+          type: string
+          example: s3://ai-hithub/stems/song-123-stems.zip
+        lyricsUrl:
+          type: string
+          example: s3://ai-hithub/lyrics/song-123-lyrics.txt
+        availableFormats:
+          type: array
+          items:
+            type: string
+            enum: [mp3, wav, flac, aac]
+          minItems: 1
+          example: ["mp3", "wav", "flac"]
+
+    UpdateSongRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        artist:
+          type: string
+          minLength: 1
+          maxLength: 100
+        genre:
+          type: string
+          minLength: 1
+          maxLength: 50
+        description:
+          type: string
+          maxLength: 1000
+        price:
+          type: number
+          minimum: 0.99
+          maximum: 999.99
+        isAvailable:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 10
+
+    CheckoutRequest:
+      type: object
+      required:
+        - songId
+      properties:
+        songId:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+
+    BidRequest:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+          example: 25.50
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        avatar:
+          type: string
+          format: uri
+
+    # Response schemas
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserResponse'
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, USER]
+        avatar:
+          type: string
+          format: uri
+        emailVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    SongResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        artist:
+          type: string
+        genre:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        isHitlist:
+          type: boolean
+        isAvailable:
+          type: boolean
+        duration:
+          type: integer
+        bitrate:
+          type: integer
+        coverImageUrl:
+          type: string
+          format: uri
+        tags:
+          type: array
+          items:
+            type: string
+        availableFormats:
+          type: array
+          items:
+            type: string
+            enum: [mp3, wav, flac, aac]
+        createdAt:
+          type: string
+          format: date-time
+
+    SongsResponse:
+      type: object
+      properties:
+        songs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SongResponse'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    CheckoutResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          example: cs_test_1234567890
+        reservationExpiresAt:
+          type: string
+          format: date-time
+
+    BidResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [active, accepted, expired, outbid]
+        expiresAt:
+          type: string
+          format: date-time
+
+    BidsResponse:
+      type: object
+      properties:
+        bids:
+          type: array
+          items:
+            $ref: '#/components/schemas/BidResponse'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    PurchaseResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        song:
+          $ref: '#/components/schemas/SongResponse'
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [pending, completed, failed, refunded]
+        createdAt:
+          type: string
+          format: date-time
+
+    PurchasesResponse:
+      type: object
+      properties:
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseResponse'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    DownloadResponse:
+      type: object
+      properties:
+        fullSong:
+          type: string
+          format: uri
+        stems:
+          type: string
+          format: uri
+        lyrics:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+
+    AnalyticsResponse:
+      type: object
+      properties:
+        totalRevenue:
+          type: number
+        totalSongs:
+          type: integer
+        totalUsers:
+          type: integer
+        activeUsers:
+          type: integer
+        topSongs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SongResponse'
+        recentPurchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseResponse'
+
+    UsersResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponse'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+        hasNext:
+          type: boolean
+        hasPrev:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+        details:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Songs
+    description: Song catalog management
+  - name: Audio
+    description: Audio streaming and file access
+  - name: Purchases
+    description: Purchase management and download access
+  - name: Bidding
+    description: Hitlist auction bidding
+  - name: Users
+    description: User profile management
+  - name: Admin
+    description: Administrative operations
+  - name: Webhooks
+    description: External webhook handlers

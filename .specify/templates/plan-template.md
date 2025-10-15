@@ -31,7 +31,11 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- Security-First Architecture: Authentication, authorization, and input validation plans documented
+- Exclusive Content Access Control: Content access control and purchase validation workflow defined
+- Modular Service Architecture: Service boundaries and API contracts clearly identified
+- Production-Ready Operations: Deployment, monitoring, and environment management approach specified
+- Progressive Enhancement: Core functionality baseline and enhancement opportunities outlined
 
 ## Project Structure
 

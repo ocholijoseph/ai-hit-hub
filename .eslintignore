@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.log
+.env*
+*.min.js
+*.bundle.js
+.cache/
+.parcel-cache/
+.nyc_output/
+*.tgz
+public/
+coverage/
